@@ -60,8 +60,7 @@ export function useChat(conversationId: string | null) {
       abortRef.current = controller;
 
       const tempConvId = conversationId ?? `temp-${crypto.randomUUID()}`;
-      const activeModel =
-        model ?? store.preferences?.default_model ?? 'grok-3-mini';
+      const activeModel = model ?? store.preferences?.default_model ?? 'groq/compound';
 
       const userMsg = makeOptimisticMessage(tempConvId, text);
       store.addMessage(tempConvId, userMsg);
@@ -70,6 +69,54 @@ export function useChat(conversationId: string | null) {
       let placeholderMsg = makePlaceholderMessage(tempConvId, activeModel);
       let resolvedConvId = tempConvId;
       let placeholderAdded = false;
+      let doneReceived = false;
+      // Prevent finally from double-handling after catch already ran
+      let terminalHandled = false;
+
+      // Typewriter queue — drips characters at ~60fps so text appears like typing
+      const tokenQueue: string[] = [];
+      let displayedContent = '';
+      let rafId: number | null = null;
+
+      const drip = () => {
+        if (tokenQueue.length === 0) { rafId = null; return; }
+        const batch = Math.min(Math.max(Math.ceil(tokenQueue.length / 4), 3), 16);
+        for (let i = 0; i < batch && tokenQueue.length > 0; i++) {
+          displayedContent += tokenQueue.shift()!;
+        }
+        store.updateMessage(resolvedConvId, placeholderMsg.id, {
+          content: displayedContent,
+          status: 'streaming',
+        });
+        rafId = requestAnimationFrame(drip);
+      };
+
+      const enqueueText = (text: string) => {
+        for (const ch of text) tokenQueue.push(ch);
+        if (rafId === null) rafId = requestAnimationFrame(drip);
+      };
+
+      const flushQueue = () => {
+        if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+        while (tokenQueue.length > 0) displayedContent += tokenQueue.shift()!;
+      };
+
+      // Add an error bubble — works whether or not placeholder was already added
+      const showError = () => {
+        if (placeholderAdded) {
+          store.updateMessage(resolvedConvId, placeholderMsg.id, {
+            content: displayedContent,
+            status: 'error',
+          });
+        } else {
+          store.addMessage(resolvedConvId, {
+            ...placeholderMsg,
+            conversation_id: resolvedConvId,
+            content: displayedContent,
+            status: 'error',
+          });
+        }
+      };
 
       try {
         await api.chat.stream(
@@ -84,11 +131,7 @@ export function useChat(conversationId: string | null) {
                 resolvedConvId = e.conversation_id;
                 if (tempConvId !== resolvedConvId) {
                   const currentMsgs = store.messages[tempConvId] ?? [];
-                  const migratedMsgs = currentMsgs.map((m) => ({
-                    ...m,
-                    conversation_id: resolvedConvId,
-                  }));
-                  store.setMessages(resolvedConvId, migratedMsgs);
+                  store.setMessages(resolvedConvId, currentMsgs.map(m => ({ ...m, conversation_id: resolvedConvId })));
                   store.setActiveConversation(resolvedConvId);
                 }
               }
@@ -100,47 +143,61 @@ export function useChat(conversationId: string | null) {
               store.addMessage(resolvedConvId, placeholderMsg);
               placeholderAdded = true;
             },
-            onChunk: (_, accumulated) => {
-              store.updateMessage(resolvedConvId, placeholderMsg.id, {
-                content: accumulated,
-                status: 'streaming',
-              });
+            onChunk: (text) => {
+              enqueueText(text);
             },
             onDone: (e) => {
+              doneReceived = true;
+              flushQueue();
               store.updateMessage(resolvedConvId, placeholderMsg.id, {
                 id: e.message_id ?? placeholderMsg.id,
+                content: displayedContent,
                 status: 'completed',
               });
-              store.updateConversation(resolvedConvId, {
-                updated_at: new Date().toISOString(),
-              });
+              store.updateConversation(resolvedConvId, { updated_at: new Date().toISOString() });
               api.conversations.list().then(store.setConversations).catch(() => {});
             },
             onError: () => {
-              if (placeholderAdded) {
-                store.updateMessage(resolvedConvId, placeholderMsg.id, {
-                  status: 'error',
-                });
-              }
+              terminalHandled = true;
+              flushQueue();
+              showError();
             },
           },
           controller.signal
         );
       } catch (err) {
+        terminalHandled = true;
+        flushQueue();
         if (err instanceof Error && err.name === 'AbortError') {
           if (placeholderAdded) {
             store.updateMessage(resolvedConvId, placeholderMsg.id, {
+              content: displayedContent,
               status: 'cancelled',
             });
           }
         } else {
+          showError();
+        }
+      } finally {
+        flushQueue();
+        // Only finalize if neither onDone nor a terminal error already handled it
+        if (!doneReceived && !terminalHandled) {
           if (placeholderAdded) {
+            // Stream ended without done or error (timeout / connection drop) — keep what we have
             store.updateMessage(resolvedConvId, placeholderMsg.id, {
+              content: displayedContent,
+              status: displayedContent ? 'completed' : 'error',
+            });
+          } else {
+            // Never got meta OR done — backend timed out before responding
+            store.addMessage(resolvedConvId, {
+              ...placeholderMsg,
+              conversation_id: resolvedConvId,
+              content: '',
               status: 'error',
             });
           }
         }
-      } finally {
         store.setStreaming(false);
         store.setStreamingMessageId(null);
         abortRef.current = null;
@@ -161,10 +218,37 @@ export function useChat(conversationId: string | null) {
     store.setStreaming(true);
 
     const activeModel =
-      store.conversations.find((c) => c.id === conversationId)?.model ??
-      'grok-3-mini';
+      store.conversations.find((c) => c.id === conversationId)?.model ?? 'groq/compound';
     const placeholderMsg = makePlaceholderMessage(conversationId, activeModel);
     store.addMessage(conversationId, placeholderMsg);
+
+    let currentMsgId = placeholderMsg.id;
+    let doneReceived = false;
+    let terminalHandled = false;
+
+    const tokenQueue: string[] = [];
+    let displayedContent = '';
+    let rafId: number | null = null;
+
+    const drip = () => {
+      if (tokenQueue.length === 0) { rafId = null; return; }
+      const batch = Math.min(Math.max(Math.ceil(tokenQueue.length / 4), 3), 16);
+      for (let i = 0; i < batch && tokenQueue.length > 0; i++) {
+        displayedContent += tokenQueue.shift()!;
+      }
+      store.updateMessage(conversationId, currentMsgId, { content: displayedContent });
+      rafId = requestAnimationFrame(drip);
+    };
+
+    const enqueueText = (text: string) => {
+      for (const ch of text) tokenQueue.push(ch);
+      if (rafId === null) rafId = requestAnimationFrame(drip);
+    };
+
+    const flushQueue = () => {
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      while (tokenQueue.length > 0) displayedContent += tokenQueue.shift()!;
+    };
 
     try {
       await api.chat.regenerate(
@@ -172,32 +256,40 @@ export function useChat(conversationId: string | null) {
         {
           onMeta: (e) => {
             if (e.message_id) {
-              store.updateMessage(conversationId, placeholderMsg.id, {
-                id: e.message_id,
-              });
+              store.updateMessage(conversationId, currentMsgId, { id: e.message_id });
+              currentMsgId = e.message_id;
             }
           },
-          onChunk: (_, accumulated) => {
-            store.updateMessage(conversationId, placeholderMsg.id, {
-              content: accumulated,
-            });
-          },
+          onChunk: (text) => { enqueueText(text); },
           onDone: () => {
-            store.updateMessage(conversationId, placeholderMsg.id, {
-              status: 'completed',
-            });
+            doneReceived = true;
+            flushQueue();
+            store.updateMessage(conversationId, currentMsgId, { content: displayedContent, status: 'completed' });
           },
           onError: () => {
-            store.updateMessage(conversationId, placeholderMsg.id, {
-              status: 'error',
-            });
+            terminalHandled = true;
+            flushQueue();
+            store.updateMessage(conversationId, currentMsgId, { content: displayedContent, status: 'error' });
           },
         },
         controller.signal
       );
-    } catch {
-      store.updateMessage(conversationId, placeholderMsg.id, { status: 'error' });
+    } catch (err) {
+      terminalHandled = true;
+      flushQueue();
+      if (!(err instanceof Error && err.name === 'AbortError')) {
+        store.updateMessage(conversationId, currentMsgId, { content: displayedContent, status: 'error' });
+      } else {
+        store.updateMessage(conversationId, currentMsgId, { content: displayedContent, status: 'cancelled' });
+      }
     } finally {
+      flushQueue();
+      if (!doneReceived && !terminalHandled) {
+        store.updateMessage(conversationId, currentMsgId, {
+          content: displayedContent,
+          status: displayedContent ? 'completed' : 'error',
+        });
+      }
       store.setStreaming(false);
       abortRef.current = null;
     }

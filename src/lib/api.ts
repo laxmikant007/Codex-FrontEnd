@@ -71,11 +71,24 @@ async function streamRequest(
   let buffer = '';
   let accumulated = '';
 
+  // Cancel the reader if no data arrives for 30 seconds (prevents infinite hang)
+  let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
+  const resetInactivity = () => {
+    if (inactivityTimer) clearTimeout(inactivityTimer);
+    inactivityTimer = setTimeout(() => reader.cancel(), 30_000);
+  };
+  const clearInactivity = () => {
+    if (inactivityTimer) { clearTimeout(inactivityTimer); inactivityTimer = null; }
+  };
+
+  resetInactivity();
+
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
 
+      resetInactivity();
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop() ?? '';
@@ -99,6 +112,7 @@ async function streamRequest(
       }
     }
   } finally {
+    clearInactivity();
     reader.releaseLock();
   }
 }
