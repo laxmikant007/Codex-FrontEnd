@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx",
     "deploy": "npm run build && wrangler deploy --config dist/wrangler.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy:pages": "npm run build && wrangler pages deploy dist --project-name=codex --branch=main"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.4",
