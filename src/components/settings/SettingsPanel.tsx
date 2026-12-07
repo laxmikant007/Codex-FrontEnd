@@ -142,7 +142,6 @@ export function SettingsPanel() {
           <section>
             <div className="text-center text-xs text-muted-foreground space-y-1">
               <p className="font-semibold text-foreground">Codex</p>
-              <p>AI chat powered by Grok · Built on Cloudflare Workers</p>
             </div>
           </section>
         </div>
