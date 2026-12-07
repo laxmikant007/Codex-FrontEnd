@@ -1,13 +1,14 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Plus, Search, Settings, MoreHorizontal, Pencil, Archive,
+  Plus, Search, Settings, MoreHorizontal, Pencil, Archive, LogOut,
   Trash2, X,
 } from 'lucide-react';
 import { useChatStore } from '@/stores/chat';
 import { useConversations } from '@/hooks/useConversations';
 import { groupConversationsByDate, truncateTitle, debounce, cn } from '@/lib/utils';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { toast } from '@/components/ui/toast';
 import type { Conversation } from '@/types';
 import {
@@ -131,6 +132,7 @@ function ConversationItem({
 
 export function Sidebar({ onNewChat, onClose }: SidebarProps) {
   const navigate = useNavigate();
+  const { user, signOut } = useAuth();
   const { id: activeId } = useParams<{ id: string }>();
   const { conversations, renameConversation, deleteConversation, archiveConversation } = useConversations();
 
@@ -301,7 +303,7 @@ export function Sidebar({ onNewChat, onClose }: SidebarProps) {
           )}
         </div>
 
-        {/* Settings footer */}
+        {/* Settings + account footer */}
         <div className="px-2 pb-3 border-t border-border pt-2 mt-auto">
           <button
             onClick={() => { navigate('/settings'); onClose?.(); }}
@@ -310,6 +312,25 @@ export function Sidebar({ onNewChat, onClose }: SidebarProps) {
             <Settings className="h-4 w-4" />
             Settings
           </button>
+          {user && (
+            <div className="mt-1 flex items-center gap-2 px-3 py-2">
+              {user.avatar_url ? (
+                <img src={user.avatar_url} alt="" referrerPolicy="no-referrer" className="h-6 w-6 rounded-full" />
+              ) : (
+                <div className="grid h-6 w-6 place-items-center rounded-full bg-accent text-[11px] font-medium">
+                  {(user.name ?? user.email ?? '?').slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <span className="flex-1 truncate text-xs text-muted-foreground">{user.name ?? user.email}</span>
+              <button
+                onClick={() => signOut()}
+                title="Sign out"
+                className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 

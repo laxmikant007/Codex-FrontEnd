@@ -1,4 +1,5 @@
 import type { Conversation, Message, UserPreferences, GrokModel, SearchResult, StreamEvent } from '@/types';
+import { authHeaders, handleUnauthorized } from './session';
 
 // In dev, VITE_API_URL is empty — Vite proxies /api -> localhost:8787
 // In production, VITE_API_URL is the Worker URL — we append /api ourselves
@@ -14,11 +15,12 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
     ...init,
+    headers: { 'Content-Type': 'application/json', ...authHeaders(), ...init?.headers },
   });
 
   if (!res.ok) {
+    handleUnauthorized(res.status);
     let code = 'UNKNOWN_ERROR';
     let message = `HTTP ${res.status}`;
     try {
@@ -49,12 +51,13 @@ async function streamRequest(
 ): Promise<void> {
   const res = await fetch(`${BASE}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(body),
     signal,
   });
 
   if (!res.ok) {
+    handleUnauthorized(res.status);
     let code = 'UNKNOWN_ERROR';
     let msg = `HTTP ${res.status}`;
     try {
@@ -117,7 +120,23 @@ async function streamRequest(
   }
 }
 
+export interface AuthUser {
+  id: string;
+  email: string | null;
+  name: string | null;
+  avatar_url: string | null;
+}
+
 export const api = {
+  auth: {
+    me: () => request<{ user: AuthUser }>('/auth/me').then(r => r.user),
+    google: (id_token: string) =>
+      request<{ token: string; user: AuthUser }>('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({ id_token }),
+      }),
+  },
+
   conversations: {
     list: (opts?: { archived?: boolean }) =>
       request<{ conversations: Conversation[] }>(
