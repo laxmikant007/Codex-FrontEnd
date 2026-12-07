@@ -94,7 +94,7 @@ export function LoginGate() {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-background select-none">
+    <div className="dark relative min-h-screen w-full overflow-hidden bg-background text-foreground select-none">
       <GLSLHills opacity={0.6} speed={0.35} />
       <div
         className="absolute inset-0 pointer-events-none"
