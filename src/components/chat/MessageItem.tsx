@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Components } from 'react-markdown';
 import { Copy, Check, RefreshCw, AlertCircle } from 'lucide-react';
 import { cn, copyToClipboard } from '@/lib/utils';
 import { CodeBlock } from './CodeBlock';
+import { randomBuzzword } from '@/lib/buzzwords';
 import type { Message } from '@/types';
 
 interface MessageItemProps {
@@ -14,11 +15,19 @@ interface MessageItemProps {
 }
 
 function ThinkingIndicator() {
+  const [word, setWord] = useState(() => randomBuzzword());
+  useEffect(() => {
+    const id = setInterval(() => setWord(randomBuzzword()), 1400);
+    return () => clearInterval(id);
+  }, []);
   return (
-    <div className="flex items-center gap-1 h-6 py-1">
-      <span className="thinking-dot w-1.5 h-1.5 bg-muted-foreground rounded-full inline-block" />
-      <span className="thinking-dot w-1.5 h-1.5 bg-muted-foreground rounded-full inline-block" />
-      <span className="thinking-dot w-1.5 h-1.5 bg-muted-foreground rounded-full inline-block" />
+    <div className="flex items-center gap-2 h-6 py-1 text-sm text-muted-foreground select-none">
+      <span key={word} className="animate-fade-in font-medium">{word}…</span>
+      <span className="flex items-center gap-1">
+        <span className="thinking-dot w-1.5 h-1.5 bg-muted-foreground rounded-full inline-block" />
+        <span className="thinking-dot w-1.5 h-1.5 bg-muted-foreground rounded-full inline-block" />
+        <span className="thinking-dot w-1.5 h-1.5 bg-muted-foreground rounded-full inline-block" />
+      </span>
     </div>
   );
 }

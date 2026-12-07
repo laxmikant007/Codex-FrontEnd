@@ -1,0 +1,42 @@
+// Playful status words cycled while Codex waits for the model's first token.
+export const BUZZWORDS: string[] = [
+  'Thinking', 'Pondering', 'Reasoning', 'Computing', 'Synthesizing', 'Deliberating',
+  'Cogitating', 'Ruminating', 'Contemplating', 'Brainstorming', 'Ideating', 'Formulating',
+  'Analyzing', 'Parsing', 'Inferring', 'Deducing', 'Theorizing', 'Conjecturing',
+  'Hypothesizing', 'Calculating', 'Processing', 'Crunching', 'Compiling', 'Assembling',
+  'Weaving', 'Connecting', 'Mapping', 'Tracing', 'Untangling', 'Decoding',
+  'Encoding', 'Distilling', 'Refining', 'Polishing', 'Sculpting', 'Crafting',
+  'Architecting', 'Engineering', 'Threading', 'Orchestrating', 'Conjuring', 'Summoning',
+  'Channeling', 'Percolating', 'Marinating', 'Brewing', 'Simmering', 'Incubating',
+  'Noodling', 'Mulling', 'Musing', 'Wondering', 'Speculating', 'Philosophizing',
+  'Visualizing', 'Imagining', 'Dreaming', 'Scheming', 'Plotting', 'Strategizing',
+  'Planning', 'Charting', 'Navigating', 'Exploring', 'Searching', 'Scanning',
+  'Sifting', 'Combing', 'Digging', 'Mining', 'Excavating', 'Foraging',
+  'Gathering', 'Collecting', 'Harvesting', 'Stitching', 'Knitting', 'Sketching',
+  'Drafting', 'Outlining', 'Prototyping', 'Modeling', 'Simulating', 'Rendering',
+  'Generating', 'Fabricating', 'Forging', 'Smithing', 'Tinkering', 'Fiddling',
+  'Adjusting', 'Calibrating', 'Tuning', 'Optimizing', 'Streamlining', 'Debugging',
+  'Troubleshooting', 'Diagnosing', 'Investigating', 'Probing', 'Examining', 'Inspecting',
+  'Scrutinizing', 'Evaluating', 'Assessing', 'Appraising', 'Weighing', 'Balancing',
+  'Measuring', 'Quantifying', 'Benchmarking', 'Profiling', 'Monitoring', 'Observing',
+  'Absorbing', 'Digesting', 'Internalizing', 'Memorising', 'Remembering', 'Recalling',
+  'Retrieving', 'Fetching', 'Loading', 'Buffering', 'Caching', 'Indexing',
+  'Cataloging', 'Organizing', 'Sorting', 'Ranking', 'Prioritizing', 'Filtering',
+  'Curating', 'Selecting', 'Deciding', 'Committing', 'Finalizing', 'Wrapping',
+  'Packaging', 'Bundling', 'Shipping', 'Deploying', 'Launching', 'Spinning',
+  'Whirring', 'Humming', 'Buzzing', 'Vibing', 'Grooving', 'Flowing',
+  'Cascading', 'Rippling', 'Pulsing', 'Oscillating', 'Resonating', 'Harmonizing',
+  'Synchronizing', 'Aligning', 'Coordinating', 'Collaborating', 'Consulting', 'Negotiating',
+  'Reconciling', 'Resolving', 'Converging', 'Crystallizing', 'Clarifying', 'Illuminating',
+  'Enlightening', 'Revealing', 'Unveiling', 'Discovering', 'Uncovering', 'Unearthing',
+  'Realizing', 'Grasping', 'Comprehending', 'Understanding', 'Learning', 'Studying',
+  'Researching', 'Marveling', 'Daydreaming', 'Wandering', 'Meandering', 'Percolating',
+  'Bootstrapping', 'Initializing', 'Warming up', 'Spooling', 'Vectorizing', 'Embedding',
+  'Tokenizing', 'Attending', 'Sampling', 'Predicting', 'Composing', 'Articulating',
+  'Phrasing', 'Wordsmithing', 'Proofreading', 'Fact-checking', 'Double-checking', 'Verifying',
+  'Cross-referencing', 'Connecting dots', 'Piecing together', 'Working it out', 'Mapping it out', 'Figuring it out',
+];
+
+export function randomBuzzword(): string {
+  return BUZZWORDS[Math.floor(Math.random() * BUZZWORDS.length)] as string;
+}
