@@ -8,6 +8,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   signInWithIdToken: (idToken: string) => Promise<void>;
+  signInWithEmailCode: (email: string, code: string) => Promise<void>;
   signOut: () => void;
 }
 
@@ -49,6 +50,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithIdToken = useCallback(async (idToken: string) => {
     const { token, user: u } = await api.auth.google(idToken);
     setToken(token);
+    setLastMethod('google');
+    setUser(u);
+  }, []);
+
+  const signInWithEmailCode = useCallback(async (email: string, code: string) => {
+    const { token, user: u } = await api.auth.emailVerify(email, code);
+    setToken(token);
+    setLastMethod('email');
     setUser(u);
   }, []);
 
@@ -58,10 +67,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, signInWithIdToken, signOut }}>
+    <AuthContext.Provider value={{ user, loading, signInWithIdToken, signInWithEmailCode, signOut }}>
       {children}
     </AuthContext.Provider>
   );
+}
+
+/** Which sign-in method this browser used last, for the "Last used" hint. */
+export type SignInMethod = 'google' | 'email';
+const LAST_METHOD_KEY = 'codex_last_signin';
+export function getLastMethod(): SignInMethod | null {
+  try {
+    const v = localStorage.getItem(LAST_METHOD_KEY);
+    return v === 'google' || v === 'email' ? v : null;
+  } catch {
+    return null;
+  }
+}
+function setLastMethod(m: SignInMethod): void {
+  try {
+    localStorage.setItem(LAST_METHOD_KEY, m);
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 export function useAuth(): AuthContextValue {

@@ -135,6 +135,13 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ id_token }),
       }),
+    emailStart: (email: string) =>
+      request<{ ok: true }>('/auth/email/start', { method: 'POST', body: JSON.stringify({ email }) }),
+    emailVerify: (email: string, code: string) =>
+      request<{ token: string; user: AuthUser }>('/auth/email/verify', {
+        method: 'POST',
+        body: JSON.stringify({ email, code }),
+      }),
   },
 
   conversations: {
